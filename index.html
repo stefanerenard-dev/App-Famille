@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="fr" class="light">
+<head>
+    <meta charset="utf-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
+
+    <title>Suivi - Les Minis Baernard</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Open Sans', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
+
+    <style>
+        body { -webkit-tap-highlight-color: transparent; font-family: 'Open Sans', sans-serif; }
+        
+        /* Sliders */
+        .simple-range { -webkit-appearance: none; width: 100%; background: transparent; cursor: pointer; }
+        .simple-range::-webkit-slider-runnable-track { width: 100%; height: 6px; border-radius: 9999px; background-color: #e2e8f0; }
+        .dark .simple-range::-webkit-slider-runnable-track { background-color: #374151; }
+        .simple-range::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 24px; width: 24px;
+            border-radius: 50%; background: #ffffff; border: 2px solid currentColor;
+            cursor: pointer; margin-top: -9px; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+            transition: transform 0.1s;
+        }
+        .simple-range::-webkit-slider-thumb:hover { transform: scale(1.1); }
+
+        /* Double Slider (Historique) */
+        .range-slider-container { position: relative; height: 30px; width: 100%; cursor: pointer; touch-action: none; }
+        .range-slider-input { position: absolute; top: 5px; left: 0; width: 100%; -webkit-appearance: none; background: transparent; pointer-events: none; z-index: 5; }
+        .range-slider-input::-webkit-slider-thumb {
+            pointer-events: auto; -webkit-appearance: none; height: 24px; width: 24px;
+            border-radius: 50%; background: #ffffff; border: 2px solid #6366f1;
+            cursor: grab; margin-top: -9px; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+            position: relative; z-index: 10; transition: transform 0.1s;
+        }
+        .range-track-bg { position: absolute; top: 12px; left: 0; right: 0; height: 6px; background: #e2e8f0; border-radius: 999px; z-index: 1; pointer-events: none;}
+        .dark .range-track-bg { background: #374151; }
+        .range-track-fill { position: absolute; top: 12px; height: 6px; background: #818cf8; border-radius: 999px; z-index: 2; pointer-events: none;}
+
+        /* Anim & Glass */
+        .scale-in { animation: scaleIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes scaleIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        .glass-header { 
+            background: rgba(255, 255, 255, 0.85); 
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            /* Gestion de l'encoche iPhone en mode plein écran */
+            padding-top: env(safe-area-inset-top); 
+        }
+        .dark .glass-header { background: rgba(17, 24, 39, 0.85); }
+    </style>
+</head>
+
+<body class="min-h-screen bg-gray-50 text-slate-800 transition-colors duration-300 dark:bg-gray-950 dark:text-gray-100 pb-24">
+
+    <header class="glass-header border-b border-gray-200 dark:border-gray-800 sticky top-0 z-50 transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between py-2">
+                <div class="flex flex-col justify-center">
+                    <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest leading-none mb-1">Suivi Quotidien</span>
+                    <h1 class="text-lg font-bold text-gray-900 dark:text-white leading-none">Les Minis Baernard</h1>
+                </div>
+                
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleTheme()" class="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-yellow-400 flex items-center justify-center transition-all focus:outline-none hover:bg-gray-200 dark:hover:bg-gray-700">
+                        <span class="material-symbols-outlined text-xl block dark:hidden">dark_mode</span>
+                        <span class="material-symbols-outlined text-xl hidden dark:block">light_mode</span>
+                    </button>
+
+                    <div class="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl gap-1">
+                        <button class="w-10 h-10 rounded-lg flex items-center justify-center transition-all shadow-sm bg-white dark:bg-gray-600 text-indigo-600 dark:text-white" id="tab-today" onclick="switchTab('today')" title="Aujourd'hui">
+                            <span class="material-symbols-outlined text-xl">edit_calendar</span>
+                        </button>
+                        <button class="w-10 h-10 rounded-lg flex items-center justify-center transition-all text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300" id="tab-history" onclick="switchTab('history')" title="Historique">
+                            <span class="material-symbols-outlined text-xl">bar_chart</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+        
+        <div class="block opacity-100 transition-opacity duration-300" id="view-today">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="kids-container"></div>
+            
+            <div class="fixed bottom-6 right-6 z-40">
+                <button class="bg-indigo-600 dark:bg-indigo-500 hover:bg-indigo-700 text-white w-16 h-16 rounded-full shadow-xl shadow-indigo-500/40 flex items-center justify-center transform transition active:scale-95 focus:outline-none" onclick="saveDailyLog()">
+                    <span class="material-symbols-outlined text-3xl">save</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="hidden opacity-0 transition-opacity duration-300" id="view-history">
+            <div class="flex flex-col md:flex-row items-center justify-between mb-6 gap-4">
+                <h2 class="text-2xl font-bold dark:text-white">Évolution</h2>
+                <button class="flex items-center gap-2 bg-white dark:bg-gray-800 text-red-600 dark:text-red-400 border border-gray-200 dark:border-gray-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors" onclick="resetHistory()">
+                    <span class="material-symbols-outlined text-lg">delete_forever</span> Réinitialiser
+                </button>
+            </div>
+
+            <div class="space-y-8">
+                <div class="text-center py-12 bg-white dark:bg-gray-800 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-700" id="empty-history">
+                    <span class="material-symbols-outlined text-6xl text-gray-300 dark:text-gray-600 mb-4">query_stats</span>
+                    <p class="text-gray-500 dark:text-gray-400 text-lg">Aucune donnée enregistrée.</p>
+                </div>
+
+                <div id="trends-wrapper" class="hidden">
+                    <h3 class="font-bold text-lg text-gray-700 dark:text-gray-300 mb-4 px-2">Tendances (Comparatif J vs J-2)</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="trends-container"></div>
+                </div>
+
+                <div class="hidden" id="chart-wrapper">
+                    <div class="bg-white dark:bg-gray-800 p-4 md:p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 mb-8">
+                        <div class="mb-6 bg-gray-50 dark:bg-gray-900/50 p-4 rounded-xl border border-gray-100 dark:border-gray-700/50">
+                            <div class="flex items-center justify-between text-gray-600 dark:text-gray-400 font-semibold mb-2">
+                                <span class="flex items-center gap-2 text-xs uppercase tracking-wide"><span class="material-symbols-outlined text-sm">date_range</span> Période</span>
+                                <span id="period-text" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-1 rounded">Tout l'historique</span>
+                            </div>
+                            <div class="range-slider-container px-2" id="range-container" onclick="handleRangeContainerClick(event)">
+                                <div class="range-track-bg"></div>
+                                <div class="range-track-fill" id="range-fill"></div>
+                                <input type="range" min="0" max="100" value="0" id="slider-start" class="range-slider-input" oninput="updateRange('start', this.value)">
+                                <input type="range" min="0" max="100" value="100" id="slider-end" class="range-slider-input" oninput="updateRange('end', this.value)">
+                            </div>
+                            <div class="flex justify-between text-xs text-gray-400 mt-2 font-medium">
+                                <span id="label-start">Début</span>
+                                <span id="label-end">Fin</span>
+                            </div>
+                        </div>
+                        <div class="relative h-64 md:h-80 w-full">
+                            <canvas id="historyChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div id="history-list-container">
+                        <h3 class="font-bold text-lg text-gray-700 dark:text-gray-300 mb-4 px-2 flex items-center gap-2">
+                            <span class="material-symbols-outlined">history</span> Dernières entrées
+                        </h3>
+                        <div class="space-y-4" id="history-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-900 dark:bg-white text-white dark:text-gray-900 px-6 py-3 rounded-xl shadow-2xl flex items-center gap-3 z-50 transition-all duration-300 translate-y-32 opacity-0 pointer-events-none" id="toast">
+        <span class="material-symbols-outlined text-green-400 dark:text-green-600">check_circle</span>
+        <span class="font-semibold" id="toast-message">Données enregistrées !</span>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'minis_baernard_v6';
+        const defaultKidsData = [
+            { id: 'salome', name: 'Salomé', color: 'fuchsia', scores: { attitude: 50, work: 50, social: 50, cleanliness: 50, tidiness: 50 } },
+            { id: 'romane', name: 'Romane', color: 'purple', scores: { attitude: 50, work: 50, social: 50, cleanliness: 50, tidiness: 50 } },
+            { id: 'mael', name: 'Maël', color: 'sky', scores: { attitude: 50, work: 50, social: 50, cleanliness: 50, tidiness: 50 } }
+        ];
+
+        let kidsData = JSON.parse(JSON.stringify(defaultKidsData));
+        let historyLog = []; 
+        let historyChart = null; 
+        let activeColorPicker = null; 
+        let windowStartIndex = 0;
+        let windowEndIndex = 0;
+
+        const criteriaLabels = { attitude: 'Humeur', work: 'Travail', social: 'Vivre Ens.', cleanliness: 'Propreté', tidiness: 'Rangement' };
+        const colorPalette = ['red', 'orange', 'amber', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose'];
+
+        function initTheme() {
+            if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+        function toggleTheme() {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+            }
+            if(historyChart) updateChart(historyLog.slice(windowStartIndex, windowEndIndex + 1));
+        }
+
+        function loadFromLocalStorage() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                try {
+                    const data = JSON.parse(stored);
+                    if (data.kidsData) kidsData = data.kidsData;
+                    if (data.historyLog) historyLog = data.historyLog.map(e => ({ ...e, date: new Date(e.date) }));
+                } catch (e) { console.error("Err", e); }
+            }
+        }
+        function saveToLocalStorage() { localStorage.setItem(STORAGE_KEY, JSON.stringify({ kidsData, historyLog })); }
+
+        function getColorClasses(baseColor) {
+            return {
+                bg: `bg-${baseColor}-50`,
+                text: `text-${baseColor}-700 dark:text-${baseColor}-300`,
+                bar: `bg-${baseColor}-500`,
+                sliderText: `text-${baseColor}-500`,
+                borderFocus: `focus:border-${baseColor}-500`,
+                cardBorder: `border-${baseColor}-500`
+            };
+        }
+        function getChartColor(name) {
+            const map = { 'red':'#ef4444','orange':'#f97316','amber':'#f59e0b','green':'#22c55e','emerald':'#10b981','teal':'#14b8a6','cyan':'#06b6d4','sky':'#0ea5e9','blue':'#3b82f6','indigo':'#6366f1','violet':'#8b5cf6','purple':'#a855f7','fuchsia':'#d946ef','pink':'#ec4899','rose':'#f43f5e' };
+            return map[name] || '#6366f1';
+        }
+        function calculateAverage(s) { return Math.round((parseInt(s.attitude)+parseInt(s.work)+parseInt(s.social)+parseInt(s.cleanliness)+parseInt(s.tidiness))/5); }
+        function getFeedback(s) {
+            if (s === 100) return { icon: 'emoji_events', color: 'text-yellow-500' };
+            if (s >= 80) return { icon: 'sentiment_very_satisfied', color: 'text-green-500' };
+            if (s >= 60) return { icon: 'sentiment_satisfied', color: 'text-emerald-500' };
+            if (s >= 40) return { icon: 'sentiment_neutral', color: 'text-amber-500' };
+            if (s >= 20) return { icon: 'sentiment_dissatisfied', color: 'text-orange-500' };
+            return { icon: 'sentiment_very_dissatisfied', color: 'text-red-500' };
+        }
+
+        function renderInterface() {
+            const container = document.getElementById('kids-container');
+            container.innerHTML = '';
+            kidsData.forEach(kid => {
+                const colors = getColorClasses(kid.color);
+                const avg = calculateAverage(kid.scores);
+                const feedback = getFeedback(avg);
+                const isPickerOpen = activeColorPicker === kid.id;
+                container.innerHTML += `
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-md border border-gray-100 dark:border-gray-700 relative group transition-colors">
+                        <div class="absolute top-0 left-0 w-full h-2 ${colors.bar} rounded-t-2xl"></div>
+                        <div class="absolute top-4 right-4 z-10">
+                             <button onclick="toggleColorPicker('${kid.id}')" class="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-300 dark:text-gray-600 hover:text-gray-500">
+                                <span class="material-symbols-outlined text-xl">palette</span>
+                            </button>
+                        </div>
+                        <div class="${isPickerOpen ? 'grid' : 'hidden'} absolute top-12 right-4 bg-white dark:bg-gray-900 shadow-xl rounded-xl p-3 z-20 border border-gray-100 dark:border-gray-700 w-48 grid-cols-5 gap-2 picker-enter-active">
+                            ${colorPalette.map(c => `<button onclick="changeKidColor('${kid.id}', '${c}')" class="w-6 h-6 rounded-full bg-${c}-500 hover:scale-110 transition-transform ring-1 ring-white dark:ring-gray-800 shadow-sm"></button>`).join('')}
+                        </div>
+                        <div class="flex items-center justify-between mb-8 mt-2">
+                            <h3 class="text-3xl font-bold text-gray-800 dark:text-white">${kid.name}</h3>
+                            <div class="text-center flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900/50 rounded-xl p-3 min-w-[90px]">
+                                <span class="material-symbols-outlined text-5xl mb-1 transition-all duration-300 scale-in ${feedback.color}" id="smiley-${kid.id}">${feedback.icon}</span>
+                                <span class="text-xl font-bold text-gray-700 dark:text-gray-300" id="score-text-${kid.id}">${avg}/100</span>
+                            </div>
+                        </div>
+                        <div class="space-y-6">
+                            ${renderSlider(kid, 'attitude', 'face', 'Humeur & Attitude', 'text-orange-400', colors)}
+                            ${renderSlider(kid, 'work', 'edit_note', 'Travail', 'text-blue-400', colors)}
+                            ${renderSlider(kid, 'social', 'diversity_3', 'Vivre Ensemble', 'text-green-400', colors)}
+                            ${renderSlider(kid, 'cleanliness', 'soap', 'Propreté', 'text-teal-400', colors)}
+                            ${renderSlider(kid, 'tidiness', 'checkroom', 'Rangement', 'text-indigo-400', colors)}
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function renderSlider(kid, cat, icon, label, iconClass, colors) {
+            return `
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-400">
+                            <span class="material-symbols-outlined ${iconClass} text-[20px]">${icon}</span> ${label}
+                        </label>
+                        <input type="number" min="0" max="100" step="10" id="input-${cat}-${kid.id}" value="${kid.scores[cat]}"
+                            class="w-16 text-right font-bold text-lg ${colors.text} bg-transparent border-b border-gray-200 dark:border-gray-700 ${colors.borderFocus} focus:outline-none transition-colors"
+                            onchange="updateScore('${kid.id}', '${cat}', this.value)">
+                    </div>
+                    <input type="range" min="0" max="100" step="10" id="slider-${cat}-${kid.id}" value="${kid.scores[cat]}" 
+                        class="simple-range ${colors.sliderText}" oninput="updateScore('${kid.id}', '${cat}', this.value)">
+                </div>`;
+        }
+
+        window.toggleColorPicker = function(id) { activeColorPicker = (activeColorPicker === id) ? null : id; renderInterface(); };
+        window.changeKidColor = function(id, c) { const k = kidsData.find(k => k.id === id); if(k) { k.color = c; activeColorPicker = null; saveToLocalStorage(); renderInterface(); if(historyChart) updateChart(historyLog.slice(windowStartIndex, windowEndIndex+1)); } };
+        window.updateScore = function(id, cat, val) {
+            let v = parseInt(val); if(isNaN(v)) v=0; if(v<0) v=0; if(v>100) v=100;
+            const k = kidsData.find(k => k.id === id); if(!k) return;
+            k.scores[cat] = v; saveToLocalStorage();
+            document.getElementById(`input-${cat}-${id}`).value = v; document.getElementById(`slider-${cat}-${id}`).value = v;
+            const avg = calculateAverage(k.scores);
+            document.getElementById(`score-text-${id}`).innerText = `${avg}/100`;
+            const f = getFeedback(avg); const s = document.getElementById(`smiley-${id}`);
+            if(s.textContent.trim() !== f.icon) { s.textContent = f.icon; s.classList.remove('scale-in'); void s.offsetWidth; s.classList.add('scale-in'); }
+            s.className = `material-symbols-outlined text-5xl mb-1 transition-all duration-300 scale-in ${f.color}`;
+        };
+
+        window.switchTab = function(tab) {
+            const t = document.getElementById('view-today'), h = document.getElementById('view-history');
+            const bt = document.getElementById('tab-today'), bh = document.getElementById('tab-history');
+            const activeClass = "w-10 h-10 rounded-lg flex items-center justify-center transition-all shadow-sm bg-white dark:bg-gray-600 text-indigo-600 dark:text-white";
+            const inactiveClass = "w-10 h-10 rounded-lg flex items-center justify-center transition-all text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300";
+            if (tab === 'today') {
+                t.classList.remove('hidden'); setTimeout(()=>t.classList.replace('opacity-0','opacity-100'),10);
+                h.classList.replace('opacity-100','opacity-0'); setTimeout(()=>h.classList.add('hidden'),300);
+                bt.className = activeClass; bh.className = inactiveClass;
+            } else {
+                renderHistoryView();
+                h.classList.remove('hidden'); setTimeout(()=>h.classList.replace('opacity-0','opacity-100'),10);
+                t.classList.replace('opacity-100','opacity-0'); setTimeout(()=>t.classList.add('hidden'),300);
+                bh.className = activeClass; bt.className = inactiveClass;
+            }
+        };
+
+        window.saveDailyLog = function() {
+            const now = new Date();
+            historyLog.push({ date: now, shortLabel: now.toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}), formattedDate: now.toLocaleDateString('fr-FR', {weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}), records: kidsData.map(k => ({ id:k.id, name:k.name, avg:calculateAverage(k.scores), details:{...k.scores} })) });
+            saveToLocalStorage();
+            const toast = document.getElementById('toast'); toast.classList.remove('translate-y-32', 'opacity-0'); setTimeout(() => toast.classList.add('translate-y-32', 'opacity-0'), 3000);
+        };
+        window.resetHistory = function() { if(confirm("Tout effacer ?")) { historyLog = []; saveToLocalStorage(); renderHistoryView(); } };
+
+        function getTrendIcon(c, p) {
+            if (c > p + 1) return { icon: 'trending_up', color: 'text-green-500' };
+            if (c < p - 1) return { icon: 'trending_down', color: 'text-red-500' };
+            return { icon: 'trending_flat', color: 'text-gray-400' };
+        }
+
+        function renderTrends() {
+            const container = document.getElementById('trends-container');
+            if (historyLog.length < 3) { container.innerHTML = `<div class="col-span-full text-center text-gray-400 italic">Données insuffisantes pour tendances (min. 3 enregistrements).</div>`; return; }
+            
+            const curr = historyLog[historyLog.length - 1];
+            const past = historyLog[historyLog.length - 3];
+            let html = '';
+
+            kidsData.forEach(kid => {
+                const cRec = curr.records.find(r => r.id === kid.id);
+                const pRec = past.records.find(r => r.id === kid.id);
+                let detailHtml = '';
+                Object.keys(criteriaLabels).forEach(key => {
+                    const t = getTrendIcon(cRec.details[key], pRec.details[key]);
+                    detailHtml += `
+                        <div class="flex justify-between items-center text-sm mb-1.5 border-b border-gray-50 dark:border-gray-700/50 pb-1 last:border-0 last:pb-0">
+                            <span class="text-gray-600 dark:text-gray-400">${criteriaLabels[key]}</span>
+                            <span class="material-symbols-outlined ${t.color} text-lg">${t.icon}</span>
+                        </div>`;
+                });
+                const tMain = getTrendIcon(cRec.avg, pRec.avg);
+                html += `
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 border-t-4 ${getColorClasses(kid.color).cardBorder}">
+                        <div class="font-bold text-gray-800 dark:text-white text-lg mb-3 flex justify-between items-center border-b border-gray-100 dark:border-gray-700 pb-2">
+                            ${kid.name} ${tMain.icon !== 'trending_flat' ? `<span class="material-symbols-outlined ${tMain.color} text-2xl">${tMain.icon}</span>` : ''}
+                        </div>
+                        <div>${detailHtml}</div>
+                    </div>`;
+            });
+
+            const cAvg = Math.round(curr.records.reduce((a,r)=>a+r.avg,0)/curr.records.length);
+            const pAvg = Math.round(past.records.reduce((a,r)=>a+r.avg,0)/past.records.length);
+            const tGroup = getTrendIcon(cAvg, pAvg);
+            let groupHtml = '';
+            Object.keys(criteriaLabels).forEach(key => {
+                const c = curr.records.reduce((a,r)=>a+r.details[key],0)/curr.records.length;
+                const p = past.records.reduce((a,r)=>a+r.details[key],0)/past.records.length;
+                const t = getTrendIcon(c, p);
+                groupHtml += `
+                    <div class="flex justify-between items-center text-sm mb-1.5 border-b border-gray-200 dark:border-gray-600 pb-1 last:border-0 last:pb-0">
+                        <span class="text-slate-600 dark:text-slate-300">${criteriaLabels[key]}</span>
+                        <span class="material-symbols-outlined ${t.color} text-lg">${t.icon}</span>
+                    </div>`;
+            });
+            html += `
+                <div class="bg-slate-50 dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-600 p-4 border-t-4 border-slate-600">
+                    <div class="font-bold text-slate-800 dark:text-white text-lg mb-3 flex justify-between items-center border-b border-slate-200 dark:border-slate-600 pb-2">
+                        🦊 Renardeaux ${tGroup.icon !== 'trending_flat' ? `<span class="material-symbols-outlined ${tGroup.color} text-2xl">${tGroup.icon}</span>` : ''}
+                    </div>
+                    <div>${groupHtml}</div>
+                </div>`;
+            container.innerHTML = html;
+        }
+
+        function renderHistoryView(reset = true) {
+            const w = document.getElementById('chart-wrapper'), tw = document.getElementById('trends-wrapper'), e = document.getElementById('empty-history');
+            if (historyLog.length === 0) { e.style.display = 'block'; w.style.display = 'none'; tw.style.display = 'none'; return; }
+            e.style.display = 'none'; w.style.display = 'block'; tw.style.display = 'block';
+            renderTrends();
+            if (reset) { windowStartIndex = 0; windowEndIndex = historyLog.length - 1; document.getElementById('slider-start').value=0; document.getElementById('slider-end').value=100; updateRangeUI(); }
+            updateChart(historyLog.slice(windowStartIndex, windowEndIndex + 1));
+            
+            const listContainer = document.getElementById('history-list');
+            listContainer.innerHTML = historyLog.slice(-5).reverse().map(entry => {
+                const tAvg = Math.round(entry.records.reduce((a,r)=>a+r.avg,0)/entry.records.length);
+                return `
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+                        <div class="bg-gray-50 dark:bg-gray-900/50 px-6 py-3 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center flex-wrap gap-2">
+                            <div class="font-bold text-gray-700 dark:text-gray-300 capitalize text-sm">${entry.formattedDate}</div>
+                            <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-900/50 px-3 py-1 rounded-full border border-indigo-200 dark:border-indigo-800">🦊 Renardeaux : ${tAvg}/100</div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-gray-100 dark:divide-gray-700">
+                            ${entry.records.map(r => {
+                                const f = getFeedback(r.avg);
+                                return `<div class="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-900/20 transition-colors">
+                                    <div class="font-bold text-gray-800 dark:text-gray-200">${r.name}</div>
+                                    <div class="text-right flex items-center gap-2"><span class="material-symbols-outlined ${f.color}">${f.icon}</span><div class="font-bold text-lg ${f.color}">${r.avg}</div></div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function handleRangeContainerClick(e) {
+            if(e.target.tagName === 'INPUT') return;
+            const r = document.getElementById('range-container').getBoundingClientRect();
+            const p = Math.min(100, Math.max(0, ((e.clientX - r.left)/r.width)*100));
+            const s = parseFloat(document.getElementById('slider-start').value), end = parseFloat(document.getElementById('slider-end').value);
+            (Math.abs(p - s) < Math.abs(p - end)) ? updateRange('start', p) : updateRange('end', p);
+        }
+        function updateRange(t, v) {
+            const max = historyLog.length - 1; if(max < 1) return;
+            let idx = Math.round((parseInt(v)/100)*max);
+            if(t === 'start') { if(idx > windowEndIndex) idx = windowEndIndex; windowStartIndex = idx; }
+            else { if(idx < windowStartIndex) idx = windowStartIndex; windowEndIndex = idx; }
+            updateRangeUI(); updateChart(historyLog.slice(windowStartIndex, windowEndIndex + 1));
+        }
+        function updateRangeUI() {
+            const max = Math.max(1, historyLog.length - 1);
+            const s = (windowStartIndex/max)*100, e = (windowEndIndex/max)*100;
+            document.getElementById('slider-start').value = s; document.getElementById('slider-end').value = e;
+            const f = document.getElementById('range-fill'); f.style.left = `${s}%`; f.style.width = `${e - s}%`;
+            document.getElementById('label-start').textContent = historyLog[windowStartIndex].shortLabel;
+            document.getElementById('label-end').textContent = historyLog[windowEndIndex].shortLabel;
+            document.getElementById('period-text').textContent = (windowStartIndex===0 && windowEndIndex===max) ? "Tout l'historique" : `Du ${historyLog[windowStartIndex].shortLabel} au ${historyLog[windowEndIndex].shortLabel}`;
+        }
+        function updateChart(data) {
+            const ctx = document.getElementById('historyChart').getContext('2d');
+            const isDark = document.documentElement.classList.contains('dark');
+            const colorText = isDark ? '#9ca3af' : '#6b7280', colorGrid = isDark ? '#374151' : '#f3f4f6';
+            const datasets = kidsData.map(k => ({
+                label: k.name, data: data.map(e => e.records.find(r => r.id === k.id).avg),
+                borderColor: getChartColor(k.color), backgroundColor: getChartColor(k.color)+'20',
+                tension: 0.3, fill: false, pointRadius: 4
+            }));
+            datasets.push({
+                label: 'Renardeaux', data: data.map(e => Math.round(e.records.reduce((a,r)=>a+r.avg,0)/e.records.length)),
+                borderColor: isDark ? '#cbd5e1' : '#1e293b', backgroundColor: 'transparent',
+                borderWidth: 3, borderDash: [6, 4], pointStyle: 'circle', order: -1
+            });
+            if (historyChart) historyChart.destroy();
+            historyChart = new Chart(ctx, {
+                type: 'line', data: { labels: data.map(e => e.shortLabel), datasets },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, max: 100, grid: { color: colorGrid }, ticks: { color: colorText, font: { family: "'Open Sans'" } } }, x: { grid: { display: false }, ticks: { color: colorText, font: { family: "'Open Sans'" } } } },
+                    plugins: { legend: { labels: { color: colorText, usePointStyle: true, font: { family: "'Open Sans'", weight: 600 } } } }
+                }
+            });
+        }
+        document.addEventListener('DOMContentLoaded', () => { initTheme(); loadFromLocalStorage(); renderInterface(); });
+    </script>
+</body>
+</html>
